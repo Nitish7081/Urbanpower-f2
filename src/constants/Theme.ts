@@ -9,6 +9,7 @@ export const Colors = {
     text: '#1F2937',
     textSecondary: '#4B5563',
     textMuted: '#9CA3AF',
+    danger: '#DC2626', // Red for errors
     border: '#E5E7EB',
     borderLight: '#F3F4F6',
     error: '#EF4444',
@@ -27,7 +28,7 @@ export const Colors = {
     surfaceAlt: '#334155',
     text: '#F8FAFC',
     textSecondary: '#CBD5E1',
-    textMuted: '#94A3B8',
+    danger: '#DC2626', // Red for errors
     border: '#334155',
     borderLight: '#1E293B',
     error: '#F87171',

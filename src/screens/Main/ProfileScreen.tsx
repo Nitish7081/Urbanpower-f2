@@ -75,12 +75,12 @@ export default function ProfileScreen() {
         <View style={styles.profileSection}>
           <View style={styles.avatar}>
             <Typography variant="h2" weight="900" color={Colors.light.white}>
-              {user?.name?.[0] || 'U'}
+              {user?.fullName?.[0] || 'U'}
             </Typography>
           </View>
           <View>
-            <Typography variant="h3" weight="800">{user?.name || 'User'}</Typography>
-            <Typography variant="body1" color={Colors.light.textSecondary} weight="600">+91 {user?.phone || '9876543210'}</Typography>
+            <Typography variant="h3" weight="800">{user?.fullName || 'User'}</Typography>
+            <Typography variant="body1" color={Colors.light.textSecondary} weight="600">{user?.email || 'user@example.com'}</Typography>
           </View>
           <Pressable style={styles.editBtn}>
              <Typography variant="tiny" weight="800" color={Colors.light.primary}>EDIT</Typography>
@@ -91,24 +91,6 @@ export default function ProfileScreen() {
         {renderMenuSection('REWARDS & PAYMENTS', rewardsMenu)}
         {renderMenuSection('PROFESSIONAL TOOLS', professionalMenu)}
         {renderMenuSection('SUPPORT & SAFETY', supportMenu)}
-
-        <View style={styles.menuSection}>
-          <Typography variant="tiny" weight="800" color={Colors.light.textMuted} style={styles.sectionTitle}>MOCK ROLE SWITCHER (DEMO)</Typography>
-          <View style={styles.roleGrid}>
-             {(['Customer', 'Technician', 'Admin'] as const).map((r) => (
-               <Pressable 
-                key={r} 
-                onPress={() => {
-                  useAuthStore.getState().switchRole(r);
-                  alert(`Switched to ${r} mode`);
-                }}
-                style={[styles.roleChip, useAuthStore.getState().role === r && styles.activeChip]}
-               >
-                  <Typography variant="tiny" weight="800" color={useAuthStore.getState().role === r ? Colors.light.white : Colors.light.text}>{r.toUpperCase()}</Typography>
-               </Pressable>
-             ))}
-          </View>
-        </View>
 
         <Pressable style={styles.logoutButton} onPress={logout}>
           <LogOut color={Colors.light.danger} size={22} />

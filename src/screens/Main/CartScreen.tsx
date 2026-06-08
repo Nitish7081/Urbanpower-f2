@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, TextInput } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, TextInput, ActivityIndicator, Text } from 'react-native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { Minus, Plus, ShoppingCart, Tag } from 'lucide-react-native';
 import { useCartStore } from '../../store/useCartStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { Header } from '../../components/Header';
 import { Typography } from '../../components/Typography';
 import { Button } from '../../components/Button';
@@ -10,9 +11,22 @@ import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/Theme';
 
 export default function CartScreen() {
   const navigation = useNavigation();
-  const { items, addProduct, updateQuantity, totalPrice, totalItemsCount } = useCartStore();
+  const isFocused = useIsFocused();
+  const { user } = useAuthStore();
+  const { items, fetchCart, updateQuantity, totalPrice, totalItemsCount, isLoading, error } = useCartStore();
   const [couponCode, setCouponCode] = useState('');
   const [discount, setDiscount] = useState(0);
+
+  useEffect(() => {
+    if (isFocused) {
+      if (user?.id) {
+        fetchCart(user.id);
+      } else {
+        // Fallback for testing if user is not fully populated
+        fetchCart(1);
+      }
+    }
+  }, [user?.id, isFocused, fetchCart]);
 
   const applyCoupon = () => {
     if (couponCode.toUpperCase() === 'UC50') {
@@ -29,6 +43,31 @@ export default function CartScreen() {
     navigation.navigate('Main', { screen: 'Home' } as any);
     alert('Order placed successfully! Thank you for shopping with UrbanPower.');
   };
+
+  if (isLoading && items.length === 0) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <Header title="Your Cart" showBack />
+        <View style={styles.emptyContainer}>
+          <ActivityIndicator size="large" color={Colors.light.primary} />
+          <Typography variant="body1" style={{marginTop: 16}}>Loading cart...</Typography>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error && items.length === 0) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <Header title="Your Cart" showBack />
+        <View style={styles.emptyContainer}>
+          <Typography variant="h4" color="red">Failed to load cart</Typography>
+          <Typography variant="body2">{error}</Typography>
+          <Button title="Retry" onPress={() => fetchCart(user?.id || 1)} style={{marginTop: 16}} />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -59,6 +98,19 @@ export default function CartScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <Header title="Cart Summary" showBack />
+      
+      {isLoading && (
+        <View style={{position: 'absolute', top: 100, right: 20, zIndex: 10}}>
+          <ActivityIndicator size="small" color={Colors.light.primary} />
+        </View>
+      )}
+
+      {error && (
+        <View style={{backgroundColor: 'red', padding: 8}}>
+          <Text style={{color: 'white', textAlign: 'center'}}>{error}</Text>
+        </View>
+      )}
+
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         
         <View style={styles.section}>
@@ -74,13 +126,13 @@ export default function CartScreen() {
               </View>
               
               <View style={styles.quantityControl}>
-                <Pressable onPress={() => updateQuantity(item.id, -1)} style={styles.qButton}>
+                <Pressable onPress={() => updateQuantity(item.id, -1, user?.id || 1)} style={styles.qButton} disabled={isLoading}>
                   <Minus color={Colors.light.text} size={14} />
                 </Pressable>
                 <Typography variant="body1" weight="700" style={{ marginHorizontal: Spacing.md }}>
                   {item.quantity}
                 </Typography>
-                <Pressable onPress={() => updateQuantity(item.id, 1)} style={styles.qButton}>
+                <Pressable onPress={() => updateQuantity(item.id, 1, user?.id || 1)} style={styles.qButton} disabled={isLoading}>
                   <Plus color={Colors.light.text} size={14} />
                 </Pressable>
               </View>
@@ -104,8 +156,8 @@ export default function CartScreen() {
             </View>
             <Pressable 
               onPress={applyCoupon} 
-              disabled={!couponCode}
-              style={[styles.applyBtn, !couponCode && { opacity: 0.5 }]}
+              disabled={!couponCode || isLoading}
+              style={[styles.applyBtn, (!couponCode || isLoading) && { opacity: 0.5 }]}
             >
               <Typography variant="body2" weight="700" color={Colors.light.primary}>APPLY</Typography>
             </Pressable>
@@ -156,6 +208,7 @@ export default function CartScreen() {
           title="Proceed to Checkout" 
           onPress={handleCheckout} 
           size="lg" 
+          disabled={isLoading}
           style={{ flex: 1, marginLeft: Spacing.lg }} 
         />
       </View>

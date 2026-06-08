@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, StyleSheet, ScrollView, Dimensions } from 'react-native';
+import { View, StyleSheet, ScrollView, Dimensions, ActivityIndicator } from 'react-native';
 import { NetworkImage } from '../../components/NetworkImage';
 import { useRoute, RouteProp, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,7 @@ import Animated, {
 import { ChevronLeft, Star } from 'lucide-react-native';
 import { RootStackParamList } from '../../navigation/Types';
 import { useServiceDetails } from '../../hooks/useServices';
-import { useServiceBookingStore } from '../../store/useServiceBookingStore';
+// Removing useServiceBookingStore, we use standard navigation to pass params to ServiceBookingFlow
 import { useCartStore } from '../../store/useCartStore';
 import { Typography } from '../../components/Typography';
 import { RatingStars } from '../../components/RatingStars';
@@ -27,26 +27,28 @@ type ServiceDetailRouteProp = RouteProp<RootStackParamList, 'ServiceDetail'>;
 
 export default function ServiceDetailScreen() {
   const route = useRoute<ServiceDetailRouteProp>();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const serviceId = route?.params?.serviceId;
 
-  const { data: service, isLoading } = useServiceDetails(serviceId);
-  const addBooking = useServiceBookingStore((state) => state.addBooking);
+  const { data: service, isLoading, error } = useServiceDetails(serviceId);
   const addItem = useCartStore((state) => state.addItem);
+
+  const displayTitle = service?.name || service?.title || 'Service Details';
+  const displayPrice = service?.price || 0;
+  const displayImage = service?.image || 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?q=80&w=600&auto=format&fit=crop';
+  const displayDesc = service?.description || 'Experience top-tier quality with our trained professionals. Clean, safe, and fully guaranteed.';
 
   const handleBookNow = () => {
     if (!service) return;
-    addBooking({
-      serviceId: service.id,
-      serviceTitle: service.title,
-      date: 'Pending', // In a real app, open date picker
-      time: 'Pending',
-      status: 'Pending',
-      price: service.price,
+    navigation.navigate('ServiceBookingFlow', {
+      categoryId: service.category || 'c1',
+      categoryName: service.category || 'General',
+      selectedServiceId: service.id,
+      selectedServiceTitle: displayTitle,
+      selectedServicePrice: displayPrice,
+      selectedServiceImage: displayImage,
     });
-    alert('Service booking request added!');
-    navigation.navigate('Bookings' as any);
   };
 
   const scrollY = useSharedValue(0);
@@ -67,7 +69,22 @@ export default function ServiceDetailScreen() {
     };
   });
 
-  if (isLoading || !service) return null;
+  if (isLoading) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color={Colors.light.primary} />
+      </View>
+    );
+  }
+
+  if (error || !service) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', padding: 20 }]}>
+        <Typography variant="body1" color="red">Failed to load service details.</Typography>
+        <Button title="Go Back" onPress={() => navigation.goBack()} style={{ marginTop: 20 }} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -79,7 +96,7 @@ export default function ServiceDetailScreen() {
       >
         <View style={styles.imageContainer}>
           <NetworkImage 
-            source={service?.image ? { uri: service.image } : { uri: '' }} 
+            source={{ uri: displayImage }} 
             style={styles.image} 
             resizeMode="cover"
           />
@@ -96,17 +113,17 @@ export default function ServiceDetailScreen() {
 
         <View style={styles.content}>
           <Typography variant="h2" weight="700" style={styles.title}>
-            {service?.title}
+            {displayTitle}
           </Typography>
           
-          <RatingStars rating={service?.rating || 0} reviews={service?.reviews || 0} size={20} />
+          <RatingStars rating={service?.rating || 4.8} reviews={service?.reviews || 120} size={20} />
           
           <View style={styles.priceRow}>
             <Typography variant="h1" weight="700" color={Colors.light.primary}>
-              ₹{service?.price}
+              ₹{displayPrice}
             </Typography>
             <Typography variant="body1" color={Colors.light.textSecondary} style={styles.duration}>
-              • {service?.duration}
+              • {service?.duration || '60 mins'}
             </Typography>
           </View>
 
@@ -114,7 +131,7 @@ export default function ServiceDetailScreen() {
 
           <Accordion title="About the service">
             <Typography variant="body1" color={Colors.light.textSecondary} style={{ lineHeight: 24 }}>
-              Experience top-tier quality with our trained professionals. We use industry-standard tools and eco-friendly products to ensure standard service delivery right at your doorstep. Clean, safe, and fully guaranteed.
+              {displayDesc}
             </Typography>
           </Accordion>
 
@@ -128,7 +145,7 @@ export default function ServiceDetailScreen() {
           </Accordion>
 
           <Accordion title="Customer Reviews">
-            {service.detailedReviews?.map((r) => (
+            {[{id: 1, user: 'Rahul', text: 'Great service!', rating: 5, date: 'Oct 20'}].map((r) => (
               <View key={r.id} style={styles.reviewBlock}>
                 <View style={styles.reviewHeader}>
                   <View style={styles.reviewAvatar}>
@@ -148,15 +165,6 @@ export default function ServiceDetailScreen() {
             ))}
           </Accordion>
 
-          <Accordion title="FAQs">
-            {service.faqs?.map((f) => (
-              <View key={f.id} style={{ marginBottom: Spacing.md }}>
-                <Typography variant="body1" weight="600">{f.question}</Typography>
-                <Typography variant="body2" color={Colors.light.textSecondary} style={{ marginTop: 4 }}>{f.answer}</Typography>
-              </View>
-            ))}
-          </Accordion>
-          
           <View style={{ height: 120 }} />
         </View>
       </Animated.ScrollView>
@@ -168,13 +176,13 @@ export default function ServiceDetailScreen() {
         stickyBottomStyle
       ]}>
         <View>
-          <Typography variant="h3" weight="700">₹{service.price}</Typography>
+          <Typography variant="h3" weight="700">₹{displayPrice}</Typography>
           <Typography variant="caption" color={Colors.light.textSecondary}>Tax included</Typography>
         </View>
         <Button 
-          title="Add to Cart"
+          title="Book Now"
           size="lg"
-          onPress={() => addItem(service, 'service')}
+          onPress={handleBookNow}
           style={{ width: 160 }}
         />
       </Animated.View>

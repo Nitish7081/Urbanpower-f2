@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Colors } from '../../constants/Theme';
 import { Typography } from '../../components/Typography';
+import { useAuthStore } from '../../store/useAuthStore';
 
 const { width, height } = Dimensions.get('window');
 
@@ -24,8 +25,13 @@ export default function SplashScreen({ onFinish }: SplashScreenProps) {
   const glowOpacity = useRef(new Animated.Value(0)).current;
   const bgOpacity = useRef(new Animated.Value(1)).current;
 
+  const restoreSession = useAuthStore((state) => state.restoreSession);
+
   useEffect(() => {
     StatusBar.setBarStyle('light-content');
+
+    // Attempt to restore session in background
+    restoreSession();
 
     // Step 1: Logo appears with scale + fade
     Animated.parallel([

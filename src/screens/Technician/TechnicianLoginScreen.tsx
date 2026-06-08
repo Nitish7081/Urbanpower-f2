@@ -1,25 +1,49 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, SafeAreaView, TextInput, Pressable, Image, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, SafeAreaView, TextInput, Pressable, KeyboardAvoidingView, Platform, ScrollView, Text } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Briefcase, ArrowLeft, Phone, Lock } from 'lucide-react-native';
 import { Typography } from '../../components/Typography';
 import { Button } from '../../components/Button';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/Theme';
+import { useAuthStore } from '../../store/useAuthStore';
 
 export default function TechnicianLoginScreen() {
   const navigation = useNavigation();
   const [partnerId, setPartnerId] = useState('');
-  const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [step, setStep] = useState<'PHONE' | 'OTP'>('PHONE');
+  const [localError, setLocalError] = useState<string | null>(null);
 
-  const handleLogin = () => {
-    // Mock login success
-    navigation.navigate('Main', { screen: 'Home' } as any);
+  const { sendOtp, verifyOtp, isLoading, error } = useAuthStore();
+
+  const handleSendOtp = async () => {
+    if (partnerId.length < 10) return;
+    setLocalError(null);
+    try {
+      await sendOtp(partnerId);
+      setStep('OTP');
+    } catch (err: any) {
+      setLocalError(err.message || 'Failed to send OTP');
+    }
   };
+
+  const handleVerifyOtp = async () => {
+    if (otp.length < 4) return;
+    setLocalError(null);
+    try {
+      await verifyOtp(partnerId, otp, 'Partner');
+      // Navigation is now handled globally by App.tsx observing useAuthStore state
+    } catch (err: any) {
+      setLocalError(err.message || 'OTP verification failed');
+    }
+  };
+
+  const displayError = localError || error;
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.container}>
+        <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
           <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
             <ArrowLeft size={24} color={Colors.light.text} />
           </Pressable>
@@ -35,44 +59,63 @@ export default function TechnicianLoginScreen() {
           </View>
 
           <View style={styles.form}>
-            <View style={styles.inputWrapper}>
-              <Typography variant="caption" weight="800" color={Colors.light.textMuted} style={styles.label}>PARTNER ID / PHONE</Typography>
-              <View style={styles.inputRow}>
-                <Phone size={20} color={Colors.light.textMuted} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter Partner ID"
-                  value={partnerId}
-                  onChangeText={setPartnerId}
-                  keyboardType="phone-pad"
-                />
-              </View>
-            </View>
+            {displayError ? (
+              <Text style={styles.errorText}>{displayError}</Text>
+            ) : null}
 
-            <View style={[styles.inputWrapper, { marginTop: Spacing.xl }]}>
-              <Typography variant="caption" weight="800" color={Colors.light.textMuted} style={styles.label}>PASSWORD</Typography>
-              <View style={styles.inputRow}>
-                <Lock size={20} color={Colors.light.textMuted} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Enter Password"
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry
-                />
+            {step === 'PHONE' ? (
+              <View style={styles.inputWrapper}>
+                <Typography variant="caption" weight="800" color={Colors.light.textMuted} style={styles.label}>PARTNER ID / PHONE</Typography>
+                <View style={styles.inputRow}>
+                  <Phone size={20} color={Colors.light.textMuted} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter Phone Number"
+                    value={partnerId}
+                    onChangeText={(text) => {
+                      setPartnerId(text);
+                      setLocalError(null);
+                    }}
+                    keyboardType="phone-pad"
+                    maxLength={10}
+                  />
+                </View>
               </View>
-            </View>
+            ) : (
+              <View style={styles.inputWrapper}>
+                <Typography variant="caption" weight="800" color={Colors.light.textMuted} style={styles.label}>ENTER OTP</Typography>
+                <View style={styles.inputRow}>
+                  <Lock size={20} color={Colors.light.textMuted} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="0 0 0 0"
+                    value={otp}
+                    onChangeText={(text) => {
+                      setOtp(text);
+                      setLocalError(null);
+                    }}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                    autoFocus
+                  />
+                </View>
+              </View>
+            )}
 
             <Button 
-                title="Login to Dashboard" 
-                onPress={handleLogin} 
+                title={step === 'PHONE' ? "Send OTP" : "Verify & Login"} 
+                onPress={step === 'PHONE' ? handleSendOtp : handleVerifyOtp} 
                 size="lg" 
                 style={{ marginTop: Spacing.xxl }} 
+                loading={isLoading}
+                disabled={step === 'PHONE' ? partnerId.length < 10 : otp.length < 4}
             />
             
-            <Pressable style={styles.forgotBtn}>
-               <Typography variant="body2" weight="700" color={Colors.light.primary}>Forgot Password?</Typography>
-            </Pressable>
+            {step === 'OTP' && (
+              <Pressable style={styles.forgotBtn} onPress={() => { setStep('PHONE'); setOtp(''); setLocalError(null); }}>
+                 <Typography variant="body2" weight="700" color={Colors.light.primary}>Change Phone Number</Typography>
+              </Pressable>
+            )}
           </View>
 
           <View style={styles.footer}>
@@ -100,6 +143,7 @@ const styles = StyleSheet.create({
     ...Shadows.light.md,
   },
   form: { marginTop: Spacing.xl },
+  errorText: { color: 'red', textAlign: 'center', marginBottom: 16, fontSize: 14, fontWeight: '600' },
   inputWrapper: {
     borderBottomWidth: 1,
     borderBottomColor: Colors.light.border,
@@ -109,7 +153,7 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'center' },
   input: {
     flex: 1, marginLeft: Spacing.md,
-    fontSize: 16, weight: '600',
+    fontSize: 16, fontWeight: '600',
     color: Colors.light.text,
     paddingVertical: Spacing.sm,
   },
@@ -121,4 +165,3 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.xxl,
   },
 });
-import { ScrollView } from 'react-native';

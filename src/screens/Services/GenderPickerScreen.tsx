@@ -47,7 +47,7 @@ export default function GenderPickerScreen() {
   const route = useRoute<any>();
   const { categoryId, categoryName } = route.params || {};
 
-  const category = CATEGORIES.find((c) => c.id === categoryId);
+  const category = CATEGORIES.find((c) => c.id == categoryId);
 
   const genderOptions = (['female', 'male'] as const).map((g) => {
     const services = category?.services.filter((s) => s.gender === g) ?? [];

@@ -1,19 +1,37 @@
-import React from 'react';
-import { View, StyleSheet, SafeAreaView, FlatList, Pressable } from 'react-native';
+import React, { useEffect, useState, useCallback } from 'react';
+import { View, StyleSheet, SafeAreaView, FlatList, Pressable, ActivityIndicator, Text, RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Calendar, ChevronRight, Recycle, TrendingUp } from 'lucide-react-native';
 import { Typography } from '../../components/Typography';
 import { Header } from '../../components/Header';
+import { Button } from '../../components/Button';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/Theme';
 
 import { useKabadiStore, PickupRequest } from '../../store/useKabadiStore';
+import { useAuthStore } from '../../store/useAuthStore';
 
 export default function KabadiHistoryScreen() {
-  const navigation = useNavigation();
-  const { pickups } = useKabadiStore();
+  const navigation = useNavigation<any>();
+  const { pickups, fetchUserPickups, isLoading, error } = useKabadiStore();
+  const { user } = useAuthStore();
+  const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (user?.id) {
+      fetchUserPickups(user.id);
+    } else {
+      fetchUserPickups(1);
+    }
+  }, [user?.id, fetchUserPickups]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await fetchUserPickups(user?.id || 1);
+    setRefreshing(false);
+  }, [user?.id]);
 
   const renderItem = ({ item }: { item: PickupRequest }) => (
-    <Pressable style={styles.historyCard}>
+    <Pressable style={styles.historyCard} onPress={() => navigation.navigate('KabadiStatus', { bookingId: item.id })}>
       <View style={styles.cardHeader}>
         <View style={styles.dateRow}>
           <Calendar size={14} color={Colors.light.textMuted} />
@@ -50,32 +68,68 @@ export default function KabadiHistoryScreen() {
             <Typography variant="caption" color={Colors.light.textMuted}>EST. VALUE</Typography>
             <Typography variant="h4" weight="900" color={Colors.light.primary}>₹{item.estimatedValue || '---'}</Typography>
          </View>
-         <Pressable style={styles.detailsBtn} onPress={() => {}}>
-            <Typography variant="body2" weight="700" color={Colors.light.primary}>Details</Typography>
+         <View style={styles.detailsBtn}>
+            <Typography variant="body2" weight="700" color={Colors.light.primary}>Track</Typography>
             <ChevronRight size={16} color={Colors.light.primary} />
-         </Pressable>
+         </View>
       </View>
     </Pressable>
   );
+
+  if (isLoading && pickups.length === 0) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <Header title="Pickup History" showBack />
+        <View style={styles.empty}>
+          <ActivityIndicator size="large" color={Colors.light.primary} />
+          <Typography variant="body1" style={{marginTop: 16}}>Loading history...</Typography>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error && pickups.length === 0) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <Header title="Pickup History" showBack />
+        <View style={styles.empty}>
+          <Typography variant="h4" color="red">Failed to load history</Typography>
+          <Typography variant="body2">{error}</Typography>
+          <Button title="Retry" onPress={() => fetchUserPickups(user?.id || 1)} style={{marginTop: 16}} />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <Header title="Pickup History" showBack />
       
+      {error && (
+        <View style={{backgroundColor: 'red', padding: 8}}>
+          <Text style={{color: 'white', textAlign: 'center'}}>{error}</Text>
+        </View>
+      )}
+
       <View style={styles.summaryBanner}>
          <View style={styles.summaryItem}>
             <TrendingUp size={20} color={Colors.light.success} />
-            <Typography variant="h3" weight="900" style={{ marginLeft: 8 }}>₹2,480</Typography>
+            <Typography variant="h3" weight="900" style={{ marginLeft: 8 }}>
+               ₹{pickups.filter(p => p.status === 'Completed').reduce((sum, p) => sum + (parseFloat(p.estimatedValue || '0')), 0).toFixed(2)}
+            </Typography>
             <Typography variant="tiny" color={Colors.light.textMuted} weight="700" style={{ marginLeft: 4 }}>TOTAL EARNED</Typography>
          </View>
       </View>
 
       <FlatList
-        data={MOCK_HISTORY}
+        data={pickups}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} />
+        }
         ListEmptyComponent={
           <View style={styles.empty}>
             <Recycle size={60} color={Colors.light.border} />
@@ -89,7 +143,7 @@ export default function KabadiHistoryScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.light.surface },
-  list: { padding: Spacing.lg },
+  list: { padding: Spacing.lg, paddingBottom: Spacing.xxl },
   summaryBanner: {
     backgroundColor: Colors.light.white,
     padding: Spacing.xl,

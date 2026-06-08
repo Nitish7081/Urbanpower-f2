@@ -9,11 +9,14 @@ import { useCartStore } from '../store/useCartStore';
 
 interface ProductCardProps {
   product: {
-    id: string;
-    title: string;
+    id: string | number;
+    title?: string;
+    name?: string;
     price: number;
-    image: string;
-    category: string;
+    image?: string;
+    imageUrl?: string;
+    category?: string;
+    categoryName?: string;
     rating?: number;
     reviews?: number;
   };
@@ -31,8 +34,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const [showBuyNow, setShowBuyNow] = useState(false);
   const addProduct = useCartStore((state) => state.addProduct);
 
+  const displayTitle = product.title || product.name || 'Product';
+  const displayCategory = product.category || product.categoryName || 'General';
+  const displayImage = product.image || product.imageUrl || 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?q=80&w=600&auto=format&fit=crop';
+
   const handleBuyNow = () => {
-    addProduct(product); // Your store automatically handles quantity vs new item logic
+    addProduct({
+      id: product.id.toString(),
+      title: displayTitle,
+      price: product.price,
+      image: displayImage,
+      category: displayCategory,
+      quantity: 1
+    }); 
     if (onAddPress) onAddPress();
   };
 
@@ -47,7 +61,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     >
       <View style={styles.imageContainer}>
         <NetworkImage 
-          source={{ uri: product.image || 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?q=80&w=600&auto=format&fit=crop' }} 
+          source={{ uri: displayImage }} 
           style={styles.image} 
           resizeMode="cover" 
         />
@@ -58,10 +72,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       
       <View style={styles.content}>
         <Typography variant="tiny" color={Colors.light.textMuted} weight="600" numberOfLines={1} style={{ marginBottom: 2 }}>
-          {product.category.toUpperCase()}
+          {displayCategory.toUpperCase()}
         </Typography>
         <Typography variant="body2" weight="700" numberOfLines={1}>
-          {product.title}
+          {displayTitle}
         </Typography>
         
         <View style={styles.ratingRow}>

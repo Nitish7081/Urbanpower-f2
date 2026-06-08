@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, TextInput, KeyboardAvoidingView, Platform, SafeAreaView, Pressable, ScrollView, Image } from 'react-native';
+import { View, StyleSheet, TextInput, KeyboardAvoidingView, Platform, SafeAreaView, Pressable, ScrollView, Image, Text } from 'react-native';
 import { useAuthStore, UserRole } from '../../store/useAuthStore';
 import { Button } from '../../components/Button';
 import { Typography } from '../../components/Typography';
@@ -9,34 +9,31 @@ export default function LoginScreen() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'PHONE' | 'OTP'>('PHONE');
-  const [loading, setLoading] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   
-  const login = useAuthStore((state) => state.login);
+  const { sendOtp, verifyOtp, isLoading, error } = useAuthStore();
+      const handleSendOtp = async () => {
+  if (phoneNumber.length < 10) return;
+  setLocalError(null);
 
-  const getRoleFromNumber = (num: string): UserRole => {
-    if (num === '9876543210') return 'Admin';
-    if (num === '8888888888') return 'Technician';
-    return 'Customer';
-  };
-
-  const handleSendOtp = () => {
-    if (phoneNumber.length < 10) return;
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setStep('OTP');
-    }, 1000);
-  };
-
-  const handleVerifyOtp = () => {
+  try {
+    await sendOtp(phoneNumber);
+    setStep('OTP');
+  } catch (err: any) {
+    setLocalError(err.message || 'Failed to send OTP');
+  }
+};
+  const handleVerifyOtp = async () => {
     if (otp.length < 4) return;
-    setLoading(true);
-    const role = getRoleFromNumber(phoneNumber);
-    setTimeout(() => {
-      setLoading(false);
-      login(phoneNumber, role);
-    }, 1000);
+    setLocalError(null);
+    try {
+      await verifyOtp(phoneNumber, otp);
+    } catch (err: any) {
+      setLocalError(err.message || 'OTP verification failed');
+    }
   };
+
+  const displayError = localError || error;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -71,6 +68,9 @@ export default function LoginScreen() {
                 </Typography>
               </View>
 
+              {displayError ? (
+                <Text style={styles.errorText}>{displayError}</Text>
+              ) : null}
 
               {step === 'PHONE' ? (
                 <View style={styles.inputContainer}>
@@ -83,7 +83,10 @@ export default function LoginScreen() {
                     keyboardType="phone-pad"
                     maxLength={10}
                     value={phoneNumber}
-                    onChangeText={setPhoneNumber}
+                    onChangeText={(text) => {
+                      setPhoneNumber(text);
+                      setLocalError(null);
+                    }}
                     placeholderTextColor={Colors.light.textMuted}
                   />
                 </View>
@@ -95,7 +98,10 @@ export default function LoginScreen() {
                     keyboardType="number-pad"
                     maxLength={4}
                     value={otp}
-                    onChangeText={setOtp}
+                    onChangeText={(text) => {
+                      setOtp(text);
+                      setLocalError(null);
+                    }}
                     placeholderTextColor={Colors.light.textMuted}
                     autoFocus
                   />
@@ -105,14 +111,18 @@ export default function LoginScreen() {
               <Button
                 title={step === 'PHONE' ? 'Get OTP' : 'Verify & Continue'}
                 onPress={step === 'PHONE' ? handleSendOtp : handleVerifyOtp}
-                loading={loading}
+                loading={isLoading}
                 disabled={step === 'PHONE' ? phoneNumber.length < 10 : otp.length < 4}
                 size="lg"
                 style={styles.button}
               />
 
               {step === 'OTP' && (
-                <Pressable onPress={() => setStep('PHONE')} style={styles.resendBtn}>
+                <Pressable onPress={() => {
+                  setStep('PHONE');
+                  setOtp('');
+                  setLocalError(null);
+                }} style={styles.resendBtn}>
                    <Typography variant="body2" color={Colors.light.primary} weight="800">Change Phone Number</Typography>
                 </Pressable>
               )}
@@ -155,6 +165,7 @@ const styles = StyleSheet.create({
   welcomeSection: { marginBottom: Spacing.xl, alignItems: 'center' },
   welcomeTitle: { marginBottom: Spacing.xxs, textAlign: 'center', fontSize: 28 },
   welcomeSubtitle: { textAlign: 'center', fontSize: 16 },
+  errorText: { color: 'red', textAlign: 'center', marginBottom: 16, fontSize: 14, fontWeight: '600' },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',

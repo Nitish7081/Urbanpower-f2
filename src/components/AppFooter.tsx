@@ -37,11 +37,11 @@ const SECTIONS = [
     title: 'Home Services',
     Icon: Home,
     links: [
-      { id: 'cleaning',   label: 'Cleaning',      route: 'Subcategory',   params: { categoryId: 'c1', categoryName: 'Cleaning', isTab: false } },
-      { id: 'ac_repair',  label: 'Maintenance',   route: 'Subcategory',   params: { categoryId: 'c3', categoryName: 'Maintenance', isTab: false } },
-      { id: 'repair',     label: 'Repair',        route: 'Subcategory',   params: { categoryId: 'c4', categoryName: 'Repair', isTab: false } },
-      { id: 'auto',       label: 'Auto Service',  route: 'Subcategory',   params: { categoryId: 'c5', categoryName: 'Auto Service', isTab: false } },
-      { id: 'beauty',     label: 'Beauty & Spa',  route: 'GenderPicker',  params: { categoryId: 'c2', categoryName: 'Beauty', isTab: false } },
+      { id: 'cleaning',   label: 'Cleaning',      route: 'Subcategory',   params: { categoryId: 101, categoryName: 'Cleaning', isTab: false } },
+      { id: 'ac_repair',  label: 'Maintenance',   route: 'Subcategory',   params: { categoryId: 103, categoryName: 'Maintenance', isTab: false } },
+      { id: 'repair',     label: 'Repair',        route: 'Subcategory',   params: { categoryId: 104, categoryName: 'Repair', isTab: false } },
+      { id: 'auto',       label: 'Auto Service',  route: 'Subcategory',   params: { categoryId: 105, categoryName: 'Auto Service', isTab: false } },
+      { id: 'beauty',     label: 'Beauty & Spa',  route: 'GenderPicker',  params: { categoryId: 102, categoryName: 'Beauty', isTab: false } },
     ],
   },
   {

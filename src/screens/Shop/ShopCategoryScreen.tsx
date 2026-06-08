@@ -38,7 +38,7 @@ export default function ShopCategoryScreen() {
       <FlatList
         data={SHOP_CATEGORIES}
         renderItem={renderItem}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.id)}
         numColumns={2}
         columnWrapperStyle={styles.columnWrapper}
         contentContainerStyle={styles.content}

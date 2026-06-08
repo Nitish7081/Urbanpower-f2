@@ -42,10 +42,9 @@ export default function ServiceCategoryListScreen() {
       <Pressable 
         style={styles.categoryCard}
         onPress={() => {
-          if (item.id === 'c2') {
-            navigation.navigate('GenderPicker', { categoryId: 'c2', categoryName: 'Beauty' });
-          } else if (item.id === 'c10') {
-            navigation.navigate('GenderPicker', { categoryId: 'c10', categoryName: 'Massage' });
+          const isGenderBased = item.services?.some((s: any) => s.gender);
+          if (isGenderBased) {
+            navigation.navigate('GenderPicker', { categoryId: item.id, categoryName: item.name });
           } else {
             navigation.navigate('Subcategory', { categoryId: item.id, categoryName: item.name });
           }

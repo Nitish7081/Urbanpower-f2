@@ -74,22 +74,48 @@ export default function ServiceBookingScreen() {
     setStep(2);
   };
 
+  const getFilteredServices = () => {
+    if (subcategoryName) {
+      return (
+        category?.services.filter(
+          (s) => s.subcategories?.includes(subcategoryName)
+        ) || []
+      );
+    }
+    return category?.services || [];
+  };
+
   const handleSubmit = () => {
     if (!name || !phone || !address || !date) {
       alert('Please fill all details');
       return;
     }
 
-    addBooking({
-      type: 'Service',
+    // Try to parse date, fallback to today's date if invalid
+    let formattedDate = new Date().toISOString().split('T')[0];
+    try {
+      const parsedDate = new Date(date);
+      if (!isNaN(parsedDate.getTime())) {
+        formattedDate = parsedDate.toISOString().split('T')[0];
+      } else {
+        console.warn('Invalid date input, using today');
+      }
+    } catch (e) {
+      console.warn('Error parsing date, using today');
+    }
+
+    const payload = {
       title: bookingTitle,
       subtitle: categoryName,
       customerName: name,
       phone: phone,
       address: address,
-      date: date,
+      date: formattedDate,
       price: selectedService.price,
-    });
+    };
+    console.log('FINAL BOOKING PAYLOAD', payload);
+
+    addBooking(payload, selectedService.id);
 
     setStep(3);
   };
@@ -97,7 +123,7 @@ export default function ServiceBookingScreen() {
   const renderStep1 = () => (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.listContainer}>
       <Typography variant="h3" weight="800" style={styles.stepTitle}>Select Service Type</Typography>
-      {category?.services.map((item) => (
+      {getFilteredServices().map((item) => (
         <Pressable 
           key={item.id} 
           style={styles.serviceCard}

@@ -1,24 +1,43 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, Image } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, Image, RefreshControl, ActivityIndicator } from 'react-native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Briefcase, CreditCard, Star, Clock, MapPin, ChevronRight, Phone, Navigation, Bell, ChevronLeft } from 'lucide-react-native';
 import { RootStackParamList } from '../../navigation/Types';
 import { Typography } from '../../components/Typography';
-import { Header } from '../../components/Header';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/Theme';
 
 import { useBookingStore } from '../../store/useBookingStore';
+import { useAuthStore } from '../../store/useAuthStore';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function TechnicianDashboard() {
   const navigation = useNavigation<NavigationProp>();
+  const isFocused = useIsFocused();
   const [isOnline, setIsOnline] = useState(true);
-  const { bookings } = useBookingStore();
+  const [refreshing, setRefreshing] = useState(false);
+  
+  const { user } = useAuthStore();
+  const { bookings: jobs, isLoading, error, fetchTechnicianJobs } = useBookingStore();
 
-  // For demo, show all bookings as "Jobs"
-  const jobs = bookings;
+  const technicianId = user?.id || 1; // Fallback to 1 if user ID is missing
+
+  const loadJobs = async () => {
+    await fetchTechnicianJobs(technicianId);
+  };
+
+  useEffect(() => {
+    if (isFocused) {
+      loadJobs();
+    }
+  }, [isFocused]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadJobs();
+    setRefreshing(false);
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -38,7 +57,11 @@ export default function TechnicianDashboard() {
          </Pressable>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView 
+        showsVerticalScrollIndicator={false} 
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[Colors.light.primary]} />}
+      >
         {/* Earnings Summary Card */}
         <Pressable 
             style={styles.earningsCard}
@@ -62,51 +85,72 @@ export default function TechnicianDashboard() {
            <Typography variant="h4" weight="800">Service Requests</Typography>
            <View style={styles.notifBadge}>
               <Bell size={14} color={Colors.light.primary} />
-              <Typography variant="tiny" color={Colors.light.primary} weight="800" style={{ marginLeft: 4 }}>2 NEW</Typography>
+              <Typography variant="tiny" color={Colors.light.primary} weight="800" style={{ marginLeft: 4 }}>{jobs.filter(j => j.status === 'Pending').length} NEW</Typography>
            </View>
         </View>
 
-        {jobs.map((job) => (
-          <Pressable 
-            key={job.id} 
-            style={styles.jobCard}
-            onPress={() => navigation.navigate('TechnicianJobDetail', { jobId: job.id })}
-          >
-            <View style={styles.jobHeaderRow}>
-               <View style={[styles.typeBadge, job.status === 'Pending' ? styles.newBadge : styles.upcomingBadge]}>
-                  <Typography variant="tiny" weight="800" color={job.status === 'Pending' ? Colors.light.danger : Colors.light.primary}>
-                    {job.status.toUpperCase()}
-                  </Typography>
-               </View>
-               <Typography variant="body2" weight="900" color={Colors.light.text}>₹{job.price}</Typography>
-            </View>
+        {isLoading && !refreshing ? (
+          <View style={{ padding: Spacing.xl, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color={Colors.light.primary} />
+            <Typography variant="body2" style={{ marginTop: Spacing.md }}>Loading jobs...</Typography>
+          </View>
+        ) : error ? (
+          <View style={{ padding: Spacing.xl, alignItems: 'center' }}>
+            <Typography variant="body2" color={Colors.light.danger}>{error}</Typography>
+            <Pressable onPress={loadJobs} style={{ marginTop: Spacing.md }}>
+              <Typography variant="body2" color={Colors.light.primary} weight="700">Retry</Typography>
+            </Pressable>
+          </View>
+        ) : jobs.length === 0 ? (
+          <View style={{ padding: Spacing.xl, alignItems: 'center' }}>
+            <Typography variant="body2" color={Colors.light.textMuted}>No jobs assigned yet.</Typography>
+          </View>
+        ) : (
+          jobs.map((job) => (
+            <Pressable 
+              key={job.id} 
+              style={styles.jobCard}
+              onPress={() => navigation.navigate('TechnicianJobDetail', { jobId: job.id })}
+            >
+              <View style={styles.jobHeaderRow}>
+                 <View style={[styles.typeBadge, job.status === 'Pending' ? styles.newBadge : styles.upcomingBadge]}>
+                    <Typography variant="tiny" weight="800" color={job.status === 'Pending' ? Colors.light.danger : Colors.light.primary}>
+                      {job.status.toUpperCase()}
+                    </Typography>
+                 </View>
+                 <Typography variant="body2" weight="900" color={Colors.light.text}>₹{job.price}</Typography>
+              </View>
 
-            <Typography variant="h4" weight="800" style={{ marginTop: Spacing.sm }}>{job.title}</Typography>
-            
-            <View style={styles.jobDetailRow}>
-               <MapPin size={14} color={Colors.light.textMuted} />
-               <Typography variant="caption" color={Colors.light.textSecondary} style={{ marginLeft: 6 }}>{job.address}</Typography>
-            </View>
+              <Typography variant="h4" weight="800" style={{ marginTop: Spacing.sm }}>{job.title}</Typography>
+              
+              <View style={styles.jobDetailRow}>
+                 <MapPin size={14} color={Colors.light.textMuted} />
+                 <Typography variant="caption" color={Colors.light.textSecondary} style={{ marginLeft: 6 }}>{job.address}</Typography>
+              </View>
 
-            <View style={styles.cardActions}>
-               {job.status === 'New Request' ? (
-                 <>
-                   <Pressable style={[styles.actionBtn, styles.rejectBtn]}>
-                      <Typography variant="body2" weight="700" color={Colors.light.danger}>Reject</Typography>
+              <View style={styles.cardActions}>
+                 {job.status === 'Pending' ? (
+                   <>
+                     <Pressable style={[styles.actionBtn, styles.rejectBtn]}>
+                        <Typography variant="body2" weight="700" color={Colors.light.danger}>Reject</Typography>
+                     </Pressable>
+                     <Pressable 
+                        style={[styles.actionBtn, styles.acceptBtn]} 
+                        onPress={() => navigation.navigate('TechnicianJobDetail', { jobId: job.id })}
+                     >
+                        <Typography variant="body2" weight="700" color={Colors.light.white}>Accept & Details</Typography>
+                     </Pressable>
+                   </>
+                 ) : (
+                   <Pressable style={styles.startBtn} onPress={() => navigation.navigate('TechnicianJobDetail', { jobId: job.id })}>
+                      <Typography variant="body2" weight="800" color={Colors.light.white}>VIEW JOB HUB</Typography>
+                      <ChevronRight size={18} color={Colors.light.white} />
                    </Pressable>
-                   <Pressable style={[styles.actionBtn, styles.acceptBtn]}>
-                      <Typography variant="body2" weight="700" color={Colors.light.white}>Accept & Details</Typography>
-                   </Pressable>
-                 </>
-               ) : (
-                 <Pressable style={styles.startBtn} onPress={() => navigation.navigate('TechnicianJobDetail', { jobId: job.id })}>
-                    <Typography variant="body2" weight="800" color={Colors.light.white}>VIEW JOB HUB</Typography>
-                    <ChevronRight size={18} color={Colors.light.white} />
-                 </Pressable>
-               )}
-            </View>
-          </Pressable>
-        ))}
+                 )}
+              </View>
+            </Pressable>
+          ))
+        )}
 
         <View style={{ height: 100 }} />
       </ScrollView>

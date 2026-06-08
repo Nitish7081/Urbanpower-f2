@@ -9,11 +9,13 @@ import { Colors, Spacing } from '../constants/Theme';
 interface HeaderProps {
   title?: string;
   showBack?: boolean;
+  leftComponent?: React.ReactNode;
   rightComponent?: React.ReactNode;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   title,
+  leftComponent,
   showBack = false,
   rightComponent,
 }) => {
@@ -24,14 +26,18 @@ export const Header: React.FC<HeaderProps> = ({
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.content}>
         <View style={styles.left}>
-          {showBack && (
-            <Pressable
-              onPress={() => navigation.goBack()}
-              style={styles.backButton}
-              hitSlop={8}
-            >
-              <ChevronLeft color={Colors.light.text} size={24} />
-            </Pressable>
+          {leftComponent ? (
+            leftComponent
+          ) : (
+            showBack && (
+              <Pressable
+                onPress={() => navigation.goBack()}
+                style={styles.backButton}
+                hitSlop={8}
+              >
+                <ChevronLeft color={Colors.light.text} size={24} />
+              </Pressable>
+            )
           )}
         </View>
         

@@ -1,27 +1,30 @@
 import React, { useState, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, TextInput, BackHandler } from 'react-native';
+import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, TextInput, BackHandler, Text } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { ChevronLeft, Calendar, User, MapPin, Scale, CheckCircle2 } from 'lucide-react-native';
 import { Typography } from '../../components/Typography';
 import { Button } from '../../components/Button';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/Theme';
 import { KABADI_ITEMS } from '../../constants/MockData';
-import { useBookingStore } from '../../store/useBookingStore';
+import { useKabadiStore } from '../../store/useKabadiStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { NetworkImage } from '../../components/NetworkImage';
 
 export default function KabadiFlowScreen() {
   const navigation = useNavigation<any>();
-  const addBooking = useBookingStore((state) => state.addBooking);
+  const { schedulePickup, isLoading, error } = useKabadiStore();
+  const { user } = useAuthStore();
 
   const [step, setStep] = useState(1);
   const [selectedCategory, setSelectedCategory] = useState<any>(null);
   
   // Form State
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [name, setName] = useState(user?.fullName || '');
+  const [phone, setPhone] = useState(user?.phone || user?.email?.split('@')[0] || '');
   const [weight, setWeight] = useState('');
   const [address, setAddress] = useState('');
   const [date, setDate] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
 
   // Handle Hardware Back Button
   useFocusEffect(
@@ -52,26 +55,29 @@ export default function KabadiFlowScreen() {
     setStep(2);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!name || !phone || !weight || !address || !date) {
-      alert('Please fill all fields');
+      setLocalError('Please fill all fields');
       return;
     }
+    setLocalError(null);
 
-    addBooking({
-      id: Math.random().toString(36).substr(2, 9),
-      type: 'Kabadi',
-      title: selectedCategory.title,
-      subtitle: `${weight}kg Pickup`,
-      customerName: name,
-      address: address,
-      date: date,
-      price: parseFloat(weight) * selectedCategory.price,
-      status: 'Upcoming',
-    });
+    try {
+      await schedulePickup({
+        categories: [selectedCategory.title],
+        address: address,
+        date: date,
+        timeSlot: 'Morning (9-12)',
+        estimatedValue: ((parseFloat(weight) || 0) * selectedCategory.price).toString(),
+      }, user?.id || 1, 1, 1);
 
-    setStep(3);
+      setStep(3);
+    } catch (err: any) {
+      // Handled by store error
+    }
   };
+
+  const displayError = localError || error;
 
   const renderStep1 = () => (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.grid}>
@@ -114,6 +120,10 @@ export default function KabadiFlowScreen() {
 
       <Typography variant="h3" weight="800" style={styles.stepTitle}>Pickup Details</Typography>
 
+      {displayError && (
+        <Text style={{color: 'red', marginBottom: 16}}>{displayError}</Text>
+      )}
+
       <View style={styles.inputGroup}>
         <View style={styles.inputLabel}>
           <User size={18} color={Colors.light.primary} />
@@ -123,7 +133,7 @@ export default function KabadiFlowScreen() {
           style={styles.input}
           placeholder="Enter your full name"
           value={name}
-          onChangeText={setName}
+          onChangeText={(txt) => {setName(txt); setLocalError(null);}}
         />
       </View>
 
@@ -137,7 +147,7 @@ export default function KabadiFlowScreen() {
           placeholder="e.g. 10"
           keyboardType="numeric"
           value={weight}
-          onChangeText={setWeight}
+          onChangeText={(txt) => {setWeight(txt); setLocalError(null);}}
         />
       </View>
 
@@ -152,7 +162,7 @@ export default function KabadiFlowScreen() {
           multiline
           numberOfLines={3}
           value={address}
-          onChangeText={setAddress}
+          onChangeText={(txt) => {setAddress(txt); setLocalError(null);}}
         />
       </View>
 
@@ -163,15 +173,16 @@ export default function KabadiFlowScreen() {
         </View>
         <TextInput 
           style={styles.input}
-          placeholder="e.g. 25th Oct, 2025"
+          placeholder="YYYY-MM-DD"
           value={date}
-          onChangeText={setDate}
+          onChangeText={(txt) => {setDate(txt); setLocalError(null);}}
         />
       </View>
 
       <Button 
         title="Confirm Pickup Request" 
         onPress={handleSubmit}
+        loading={isLoading}
         size="lg"
         style={styles.submitBtn}
       />

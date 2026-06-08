@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { cartService } from '../services/cartService';
+import { CartResponseDTO } from '../types/backend.types';
 
 export interface ProductItem {
   id: string;
@@ -11,63 +13,116 @@ export interface ProductItem {
 
 interface CartState {
   items: ProductItem[];
-  addProduct: (product: any) => void;
-  addItem: (product: any, type?: string) => void;
-  removeProduct: (id: string) => void;
-  updateQuantity: (id: string, delta: number) => void;
+  isLoading: boolean;
+  error: string | null;
+  cartId: number | null;
+  
+  fetchCart: (userId: number) => Promise<void>;
+  addProduct: (product: any, userId?: number) => Promise<void>;
+  addItem: (product: any, type?: string) => Promise<void>;
+  removeProduct: (id: string, userId?: number) => Promise<void>;
+  updateQuantity: (id: string, delta: number, userId?: number) => Promise<void>;
   clearCart: () => void;
   totalPrice: () => number;
   totalItemsCount: () => number;
 }
 
+const mapBackendToFrontend = (backendCart: CartResponseDTO): ProductItem[] => {
+  if (!backendCart || !backendCart.items) return [];
+  return backendCart.items.map(item => ({
+    id: item.productId.toString(),
+    title: item.productName,
+    price: item.productPrice,
+    quantity: item.quantity,
+    category: '', 
+    image: '', 
+  }));
+};
+
 export const useCartStore = create<CartState>((set, get) => ({
   items: [],
-  addProduct: (product) => {
-    set((state) => {
-      const existing = state.items.find((i) => i.id === product.id);
+  isLoading: false,
+  error: null,
+  cartId: null,
+
+  fetchCart: async (userId: number) => {
+    set({ isLoading: true, error: null });
+    try {
+      const cart = await cartService.getUserCart(userId);
+      set({ items: mapBackendToFrontend(cart), cartId: cart?.cartId || null });
+    } catch (e: any) {
+      set({ error: e.message || 'Failed to fetch cart' });
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  addProduct: async (product, userId = 1) => {
+    set({ isLoading: true, error: null });
+    try {
+      const existing = get().items.find((i) => i.id === product.id);
+      let updatedCart: CartResponseDTO;
+      
       if (existing) {
-        return {
-          items: state.items.map((i) =>
-            i.id === product.id ? { ...i, quantity: i.quantity + 1 } : i
-          ),
-        };
+        updatedCart = await cartService.updateQuantity(userId, parseInt(product.id), existing.quantity + 1);
+      } else {
+        updatedCart = await cartService.addToCart({
+          userId,
+          productId: parseInt(product.id),
+          quantity: 1
+        });
       }
-      return { 
-        items: [...state.items, { 
-          id: product.id, 
-          title: product.title, 
-          price: product.price, 
-          image: product.image,
-          category: product.category,
-          quantity: 1 
-        }] 
-      };
-    });
+      set({ items: mapBackendToFrontend(updatedCart), cartId: updatedCart?.cartId || null });
+    } catch (e: any) {
+      set({ error: e.message || 'Failed to add product' });
+    } finally {
+      set({ isLoading: false });
+    }
   },
-  addItem: (product, type) => {
-    get().addProduct(product);
+
+  addItem: async (product, type) => {
+    await get().addProduct(product);
   },
-  removeProduct: (id) => {
-    set((state) => ({
-      items: state.items.filter((item) => item.id !== id),
-    }));
+
+  removeProduct: async (id, userId = 1) => {
+    set({ isLoading: true, error: null });
+    try {
+      const updatedCart = await cartService.removeItem(userId, parseInt(id));
+      set({ items: mapBackendToFrontend(updatedCart), cartId: updatedCart?.cartId || null });
+    } catch (e: any) {
+      set({ error: e.message || 'Failed to remove product' });
+    } finally {
+      set({ isLoading: false });
+    }
   },
-  updateQuantity: (id, delta) => {
-    set((state) => {
-      const updated = state.items.map((item) => {
-        if (item.id === id) {
-          const newQty = Math.max(0, item.quantity + delta);
-          return { ...item, quantity: newQty };
-        }
-        return item;
-      }).filter(i => i.quantity > 0);
-      return { items: updated };
-    });
+
+  updateQuantity: async (id, delta, userId = 1) => {
+    set({ isLoading: true, error: null });
+    try {
+      const item = get().items.find(i => i.id === id);
+      if (!item) return;
+      
+      const newQty = item.quantity + delta;
+      if (newQty <= 0) {
+        const updatedCart = await cartService.removeItem(userId, parseInt(id));
+        set({ items: mapBackendToFrontend(updatedCart) });
+      } else {
+        const updatedCart = await cartService.updateQuantity(userId, parseInt(id), newQty);
+        set({ items: mapBackendToFrontend(updatedCart) });
+      }
+    } catch (e: any) {
+      set({ error: e.message || 'Failed to update quantity' });
+    } finally {
+      set({ isLoading: false });
+    }
   },
+
   clearCart: () => set({ items: [] }),
+
   totalPrice: () => {
     return get().items.reduce((total, item) => total + item.price * item.quantity, 0);
   },
+
   totalItemsCount: () => {
     return get().items.reduce((total, item) => total + item.quantity, 0);
   },

@@ -3,6 +3,7 @@ import { View, StyleSheet, SafeAreaView, FlatList } from 'react-native';
 import { Header } from '../../components/Header';
 import { CategoryCard } from '../../components/CategoryCard';
 import { useCategories } from '../../hooks/useServices';
+import { CATEGORIES } from '../../constants/MockData';
 import { Colors, Spacing } from '../../constants/Theme';
 import { Typography } from '../../components/Typography';
 import { useNavigation } from '@react-navigation/native';
@@ -26,17 +27,21 @@ export default function CategoriesScreen() {
         <FlatList
           data={categories}
           numColumns={3}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => String(item.id)}
           renderItem={({ item }) => (
             <View style={styles.cardWrapper}>
               <CategoryCard 
                 category={item} 
+
+
+// ... inside renderItem
                 onPress={() => {
-                  if (item.id === 'c2') {
-                    navigation.navigate('GenderPicker', { categoryId: 'c2', categoryName: 'Beauty' });
-                  } else if (item.id === 'c10') {
-                    navigation.navigate('GenderPicker', { categoryId: 'c10', categoryName: 'Massage' });
-                  } else if (item.id.startsWith('c')) {
+                  const mockCategory = CATEGORIES.find(c => c.id === item.id);
+                  const isGenderBased = mockCategory?.services.some(s => s.gender);
+
+                  if (isGenderBased) {
+                    navigation.navigate('GenderPicker', { categoryId: item.id, categoryName: item.name });
+                  } else if (mockCategory) {
                     navigation.navigate('Subcategory', { categoryId: item.id, categoryName: item.name });
                   } else {
                     navigation.navigate('CategoryDetail', { 
@@ -74,7 +79,7 @@ const styles = StyleSheet.create({
     paddingBottom: 100, // Space for custom tab bar
   },
   cardWrapper: {
-    flex: 1/3,
+    flexBasis: `${33}%`,
     alignItems: 'center',
     marginBottom: Spacing.xl,
   },

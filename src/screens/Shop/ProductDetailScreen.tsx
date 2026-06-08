@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, Dimensions } from 'react-native';
+import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, Dimensions, Text } from 'react-native';
 import { NetworkImage } from '../../components/NetworkImage';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { ShoppingBag, ChevronLeft, Star, Heart, Share2, ShieldCheck, Truck } from 'lucide-react-native';
@@ -20,15 +20,23 @@ export default function ProductDetailScreen() {
   const product = PRODUCTS.find(p => p.id === productId) || PRODUCTS[0];
 
   const [quantity, setQuantity] = useState(1);
-  const addItem = useCartStore(state => state.addItem);
+  const { addProduct, isLoading, error } = useCartStore();
 
-  const handleAddToCart = () => {
-    // Add multiple times based on quantity selected
+  const handleAddToCart = async () => {
+    // We add the requested quantity as one product object to the store. 
+    // The store's addProduct function handles passing it down.
+    // If the cart logic assumes 1 per click, we would loop, but useCartStore has updateQuantity.
+    // We'll mimic the current store API requirements.
     for(let i=0; i<quantity; i++) {
-      addItem(product, 'product');
+      await addProduct({
+        id: product.id,
+        title: product.title,
+        price: product.price,
+        image: product.image,
+        category: product.category,
+        quantity: 1
+      });
     }
-    // Optionally navigate to cart or show success
-    // navigation.navigate('Cart');
   };
 
   return (
@@ -67,6 +75,10 @@ export default function ProductDetailScreen() {
                <Typography variant="tiny" weight="700" color={Colors.light.white}>20% OFF</Typography>
             </View>
           </View>
+
+          {error && (
+             <Typography variant="caption" color="red" style={{marginTop: 8}}>{error}</Typography>
+          )}
 
           <View style={styles.divider} />
 
@@ -112,7 +124,14 @@ export default function ProductDetailScreen() {
                     product={p} 
                     style={{ marginRight: Spacing.md, width: 150 }}
                     onPress={() => navigation.navigate('ProductDetail', { productId: p.id, productTitle: p.title })}
-                    onAddPress={() => addItem(p, 'product')}
+                    onAddPress={() => addProduct({
+                       id: p.id,
+                       title: p.title,
+                       price: p.price,
+                       image: p.image,
+                       category: p.category,
+                       quantity: 1
+                    })}
                   />
                 ))}
              </ScrollView>
@@ -134,6 +153,7 @@ export default function ProductDetailScreen() {
         <Button 
           title="Add to Cart" 
           onPress={handleAddToCart} 
+          loading={isLoading}
           style={{ flex: 1, marginLeft: Spacing.lg }} 
           icon={<ShoppingBag size={20} color={Colors.light.white} />}
         />

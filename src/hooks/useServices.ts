@@ -1,37 +1,61 @@
 import { useQuery } from '@tanstack/react-query';
-import { api } from '../services/api';
+import { serviceService } from '../services/serviceService';
+
+// Backend categories are strings grouped by the frontend
+const MOCK_CATEGORIES = [
+  { id: 101, name: 'Cleaning', icon: 'sparkles' },
+  { id: 102, name: 'Beauty', icon: 'scissors' },
+];
 
 export const useCategories = () => {
-  return useQuery({ queryKey: ['categories'], queryFn: api.services.getCategories });
+  return useQuery({ 
+    queryKey: ['categories'], 
+    queryFn: async () => MOCK_CATEGORIES // Fallback if backend has no category endpoint
+  });
 };
 
 export const useTrendingServices = () => {
-  return useQuery({ queryKey: ['trending'], queryFn: api.services.getTrending });
+  return useQuery({ 
+    queryKey: ['trending'], 
+    queryFn: serviceService.getAllServices 
+  });
 };
 
 export const useMostBooked = () => {
-  return useQuery({ queryKey: ['most-booked'], queryFn: api.services.getMostBooked });
+  return useQuery({ 
+    queryKey: ['most-booked'], 
+    queryFn: serviceService.getAllServices 
+  });
 };
 
 export const useRecommended = () => {
-  return useQuery({ queryKey: ['recommended'], queryFn: api.services.getRecommended });
+  return useQuery({ 
+    queryKey: ['recommended'], 
+    queryFn: serviceService.getAllServices 
+  });
 };
 
 export const useOffers = () => {
-  return useQuery({ queryKey: ['offers'], queryFn: api.services.getOffers });
+  // Using services as offers for demo purposes
+  return useQuery({ 
+    queryKey: ['offers'], 
+    queryFn: serviceService.getAllServices 
+  });
 };
 
 export const useServiceDetails = (serviceId: string) => {
   return useQuery({ 
       queryKey: ['serviceDetails', serviceId], 
-      queryFn: () => api.services.getServiceDetails(serviceId) 
+      queryFn: () => serviceService.getServiceById(parseInt(serviceId)) 
   });
 };
 
 export const useBookings = () => {
-  return useQuery({ queryKey: ['bookings'], queryFn: api.user.getBookings });
+  // Now handled by useBookingStore, keeping stub for compatibility if needed elsewhere
+  return useQuery({ queryKey: ['bookings'], queryFn: async () => [] });
 }
 
 export const useAddresses = () => {
-  return useQuery({ queryKey: ['addresses'], queryFn: api.user.getAddresses });
+  return useQuery({ queryKey: ['addresses'], queryFn: async () => [] });
 }
+

@@ -6,18 +6,45 @@ import { Typography } from '../../components/Typography';
 import { Header } from '../../components/Header';
 import { Button } from '../../components/Button';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/Theme';
-
-const STATUS_STEPS = [
-  { title: 'Request Placed', subtitle: 'Awaiting partner assignment', status: 'completed', time: '10:30 AM' },
-  { title: 'Partner Assigned', subtitle: 'Ramesh Kumar is on the way', status: 'active', time: '10:45 AM' },
-  { title: 'Pickup in Progress', subtitle: 'Weighing & valuation', status: 'pending', time: '--:--' },
-  { title: 'Completed', subtitle: 'Payment sent to wallet', status: 'pending', time: '--:--' },
-];
+import { useKabadiStore } from '../../store/useKabadiStore';
 
 export default function KabadiStatusScreen() {
   const route = useRoute();
   const navigation = useNavigation();
   const { bookingId } = route.params as { bookingId: string };
+  const getPickupById = useKabadiStore((state) => state.getPickupById);
+  const pickup = getPickupById(bookingId);
+
+  // Dynamic status mapping based on the pickup status
+  const currentStatus = pickup?.status || 'Requested';
+  const isCompleted = currentStatus === 'Completed';
+  
+  const STATUS_STEPS = [
+    { 
+      title: 'Request Placed', 
+      subtitle: 'Awaiting partner assignment', 
+      status: 'completed', 
+      time: '10:30 AM' 
+    },
+    { 
+      title: 'Partner Assigned', 
+      subtitle: 'Ramesh Kumar is on the way', 
+      status: currentStatus === 'Assigned' || currentStatus === 'In-Progress' || isCompleted ? 'completed' : 'active', 
+      time: '10:45 AM' 
+    },
+    { 
+      title: 'Pickup in Progress', 
+      subtitle: 'Weighing & valuation', 
+      status: currentStatus === 'In-Progress' || isCompleted ? 'completed' : (currentStatus === 'Assigned' ? 'active' : 'pending'), 
+      time: '--:--' 
+    },
+    { 
+      title: 'Completed', 
+      subtitle: 'Payment sent to wallet', 
+      status: isCompleted ? 'completed' : (currentStatus === 'In-Progress' ? 'active' : 'pending'), 
+      time: '--:--' 
+    },
+  ];
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -33,7 +60,7 @@ export default function KabadiStatusScreen() {
           <View style={styles.etaBox}>
             <Clock size={16} color={Colors.light.primary} />
             <Typography variant="body1" weight="800" color={Colors.light.primary} style={{ marginLeft: 6 }}>
-              15 MINS
+              {isCompleted ? 'DONE' : '15 MINS'}
             </Typography>
           </View>
         </View>
@@ -97,13 +124,13 @@ export default function KabadiStatusScreen() {
            <View style={styles.detailRow}>
               <MapPin size={18} color={Colors.light.textMuted} />
               <Typography variant="body2" style={{ marginLeft: 12, flex: 1 }}>
-                Flat 402, Green Valley Apartments, HSR Layout, Sector 2, Bangalore
+                {pickup?.address || 'Flat 402, Green Valley Apartments, HSR Layout, Sector 2, Bangalore'}
               </Typography>
            </View>
            <View style={[styles.detailRow, { marginTop: Spacing.md }]}>
               <Truck size={18} color={Colors.light.textMuted} />
               <Typography variant="body2" style={{ marginLeft: 12 }}>
-                Category: Mixed (Plastic, Metal, E-Waste)
+                Category: {pickup?.categories?.join(', ') || 'Mixed (Plastic, Metal, E-Waste)'}
               </Typography>
            </View>
         </View>
@@ -111,10 +138,12 @@ export default function KabadiStatusScreen() {
         <View style={{ height: 100 }} />
       </ScrollView>
 
-      <View style={styles.footer}>
-         <Button title="Need help?" variant="outline" style={{ flex: 1, marginRight: Spacing.md }} />
-         <Button title="Cancel Pickup" variant="danger" style={{ flex: 1 }} />
-      </View>
+      {!isCompleted && (
+        <View style={styles.footer}>
+           <Button title="Need help?" variant="outline" style={{ flex: 1, marginRight: Spacing.md }} />
+           <Button title="Cancel Pickup" variant="danger" style={{ flex: 1 }} />
+        </View>
+      )}
     </SafeAreaView>
   );
 }

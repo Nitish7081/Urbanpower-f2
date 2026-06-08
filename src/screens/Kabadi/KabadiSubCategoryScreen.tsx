@@ -1,11 +1,11 @@
-import React from 'react';
-import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, Image } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, Alert } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ChevronLeft } from 'lucide-react-native';
 import { Typography } from '../../components/Typography';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/Theme';
-import { KABADI_ITEMS } from '../../constants/MockData';
+import { kabadiService } from '../../services/kabadiService';
 import { RootStackParamList } from '../../navigation/Types';
 
 type KabadiSubCategoryRouteProp = RouteProp<RootStackParamList, 'KabadiSubCategory'>;
@@ -16,7 +16,54 @@ export default function KabadiSubCategoryScreen() {
   const route = useRoute<KabadiSubCategoryRouteProp>();
   const { categoryId, categoryName } = route.params;
 
-  const selectedCategory = KABADI_ITEMS.find(k => k.id === categoryId);
+  const [subCategories, setSubCategories] = useState([] as any[]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    console.log('Fetching sub-categories for categoryId:', categoryId);
+    const fetch = async () => {
+      setLoading(true);
+      try {
+        const res = await kabadiService.getRates();
+        console.log('API response from getRates:', res);
+        if (res.success && Array.isArray(res.data)) {
+          const filtered = res.data.filter(sc => sc.categoryId === categoryId || sc.category?.id === categoryId);
+          console.log('Filtered sub-categories:', filtered);
+          if (filtered.length === 0) {
+            // Fallback to mock data if backend returns none
+            // Import mock data
+            // Note: dynamic import to avoid circular dependencies
+            // We'll require here
+            // eslint-disable-next-line @typescript-eslint/no-var-requires
+            const { KABADI_ITEMS } = require('../../constants/MockData');
+            const mockCategory = KABADI_ITEMS.find(c => c.id === categoryId);
+            const mockSubs = mockCategory?.subcategories?.map(sc => ({
+              id: sc.id,
+              name: sc.title,
+              pricePerKg: sc.price,
+              category: { id: categoryId, name: mockCategory.title }
+            })) || [];
+            setSubCategories(mockSubs);
+          } else {
+            // Normalize API data shape to match UI expectations
+            const normalized = filtered.map(sc => ({
+              id: sc.id,
+              name: sc.name,
+              pricePerKg: sc.price || sc.pricePerKg,
+              category: sc.category || { id: sc.categoryId }
+            }));
+            setSubCategories(normalized);
+          }
+        }
+      } catch (e) {
+        Alert.alert('Error', 'Failed to load sub-categories');
+        console.error('Error loading sub-categories', e);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetch();
+  }, [categoryId]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -30,19 +77,23 @@ export default function KabadiSubCategoryScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.grid}>
-          {selectedCategory?.subcategories.map((sub) => (
-            <Pressable 
-              key={sub.id} 
+          {subCategories.map(sub => (
+            <Pressable
+              key={sub.id}
               style={styles.subCard}
-              onPress={() => navigation.navigate('KabadiForm', { 
-                categoryId: sub.id,
-                categoryName: categoryName,
-                subcategoryName: sub.title
-              })}
+              onPress={() => {
+                console.log('Subcategory selected:', sub);
+                navigation.navigate('KabadiForm', {
+                  categoryId,
+                  subCategoryId: sub.id,
+                  categoryName,
+                  subcategoryName: sub.name,
+                });
+              }}
             >
-              <Typography variant="body1" weight="700">{sub.title}</Typography>
+              <Typography variant="body1" weight="700">{sub.name}</Typography>
               <Typography variant="body2" color={Colors.light.primary} weight="800">
-                ₹{sub.price}/kg
+                ₹{sub.pricePerKg}/kg
               </Typography>
             </Pressable>
           ))}
@@ -62,10 +113,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.light.borderLight,
   },
-  iconBtn: {
-    width: 44, height: 44, borderRadius: 22,
-    justifyContent: 'center', alignItems: 'center',
-  },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
   content: { padding: Spacing.lg },
   grid: { gap: Spacing.md },
   subCard: {

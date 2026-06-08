@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, TextInput, Modal, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, SafeAreaView, Pressable, TextInput, Modal, TouchableOpacity, KeyboardAvoidingView, Platform, Text } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ChevronLeft, Calendar, Clock, MapPin, Truck } from 'lucide-react-native';
 import { Typography } from '../../components/Typography';
@@ -15,34 +15,37 @@ import { useKabadiStore } from '../../store/useKabadiStore';
 export default function KabadiFormScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { categoryId, subcategoryName, categoryName } = route.params || {};
-  
+  const { categoryId, subCategoryId, categoryName, subcategoryName } = route.params || {};
+
+
+
   // Find the specific subcategory for pricing
-  const parentCategory = KABADI_ITEMS.find(k => k.title === categoryName);
-  const subcategory = parentCategory?.subcategories.find(s => s.id === categoryId);
-  
+  const parentCategory = KABADI_ITEMS.find(k => k.id === categoryId);
+  const subcategory = parentCategory?.subcategories.find(s => s.id === subCategoryId);
+
   const { data: addresses } = useAddresses();
   const { user } = useAuthStore();
-  const schedulePickup = useKabadiStore((state) => state.schedulePickup);
+  const { schedulePickup, isLoading, error } = useKabadiStore();
 
   const [selectedDate, setSelectedDate] = useState(0);
   const [selectedSlot, setSelectedSlot] = useState('Morning (9-12)');
   const [instructions, setInstructions] = useState('');
-  const [name, setName] = useState(user?.name || '');
-  const [phone, setPhone] = useState(user?.phone || '');
+  const [name, setName] = useState(user?.fullName || '');
+  const [phone, setPhone] = useState(user?.phone || user?.email?.split('@')[0] || ''); // Hack for mockup email phone 
   const [weight, setWeight] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
 
   // Pickup Address state
   const defaultAddress = addresses?.[0]?.details || 'Add address in profile';
-  const defaultLabel   = addresses?.[0]?.type   || 'Home';
+  const defaultLabel = addresses?.[0]?.type || 'Home';
   const [pickupAddress, setPickupAddress] = useState(defaultAddress);
-  const [addressLabel,  setAddressLabel]  = useState(defaultLabel);
+  const [addressLabel, setAddressLabel] = useState(defaultLabel);
 
   // Address‑edit modal state
   const [addressModalVisible, setAddressModalVisible] = useState(false);
-  const [draftHouse,    setDraftHouse]    = useState('');
-  const [draftArea,     setDraftArea]     = useState('');
-  const [draftCity,     setDraftCity]     = useState('');
+  const [draftHouse, setDraftHouse] = useState('');
+  const [draftArea, setDraftArea] = useState('');
+  const [draftCity, setDraftCity] = useState('');
   const [draftLandmark, setDraftLandmark] = useState('');
 
   const openAddressModal = () => {
@@ -73,28 +76,48 @@ export default function KabadiFormScreen() {
       day: d.toLocaleDateString('en-IN', { weekday: 'short' }),
       date: d.getDate(),
       month: d.toLocaleDateString('en-IN', { month: 'short' }),
-      full: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+      full: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` // Use YYYY-MM-DD for backend
     };
   });
 
-  const handleSchedule = () => {
-    if (!name || !phone || !weight) {
-      alert('Please enter your name, phone and estimated weight.');
+  const handleSchedule = async () => {
+    // Validate required fields
+    if (!categoryId || !subCategoryId) {
+      setLocalError('Please select a category and sub‑category.');
       return;
     }
-    schedulePickup({
-      categories: [`${categoryName} - ${subcategoryName}`],
-      address: addresses?.[0]?.details || 'Default Home',
-      date: dates[selectedDate].full,
-      timeSlot: selectedSlot,
-      estimatedValue: (subcategory?.price || 0) * (parseFloat(weight) || 0),
-      userName: name,
-      phone: phone,
-      estimatedWeight: weight
-    });
-    alert('Pickup scheduled successfully!');
-    navigation.navigate('KabadiBooking' as any); // Navigate to confirmation/booking flow
+    if (!name || !phone || !weight) {
+      setLocalError('Please enter your name, phone and estimated weight.');
+      return;
+    }
+    setLocalError(null);
+    try {
+      const payload = {
+        categories: [`${categoryName || 'General'} - ${subcategoryName || 'Scrap'}`],
+        address: pickupAddress || 'Default Home',
+        date: dates[selectedDate].full,
+        timeSlot: selectedSlot,
+        estimatedValue: ((subcategory?.price || 0) * (parseFloat(weight) || 0)).toString()
+      };
+      console.log('=== KABADI FRONTEND PAYLOAD ===');
+      console.log('selected categoryId:', categoryId);
+      console.log('selected subCategoryId:', subCategoryId);
+      console.log('final payload:', { ...payload, userId: user?.id || 1, categoryId, subCategoryId });
+
+      await schedulePickup(
+        payload,
+        user?.id || 1,
+        categoryId,
+        subCategoryId
+      );
+
+      navigation.navigate('KabadiBooking' as any); // Navigate to confirmation/booking flow
+    } catch (err: any) {
+      // Handled by store error state
+    }
   };
+
+  const displayError = localError || error;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -108,57 +131,61 @@ export default function KabadiFormScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.selectedBox}>
-           <View style={styles.categoryIcon}>
-              <NetworkImage source={{ uri: parentCategory?.icon || '' }} style={styles.icon} resizeMode="cover" />
-           </View>
-           <View style={{ marginLeft: Spacing.md, flex: 1 }}>
-              <Typography variant="caption" color={Colors.light.textSecondary} weight="700">
-                {categoryName?.toUpperCase()}
-              </Typography>
-              <Typography variant="body1" weight="800">{subcategoryName || 'General Scrap'}</Typography>
-              <Typography variant="body2" color={Colors.light.success} weight="700">₹{subcategory?.price || 'Market Rate'}/kg</Typography>
-           </View>
-           <View style={styles.verifiedBadge}>
-              <Typography variant="tiny" color={Colors.light.success} weight="700">Rate Verified</Typography>
-           </View>
+          <View style={styles.categoryIcon}>
+            <NetworkImage source={{ uri: parentCategory?.icon || '' }} style={styles.icon} resizeMode="cover" />
+          </View>
+          <View style={{ marginLeft: Spacing.md, flex: 1 }}>
+            <Typography variant="caption" color={Colors.light.textSecondary} weight="700">
+              {(categoryName || 'General').toUpperCase()}
+            </Typography>
+            <Typography variant="body1" weight="800">{subcategoryName || 'General Scrap'}</Typography>
+            <Typography variant="body2" color={Colors.light.success} weight="700">₹{subcategory?.price || 'Market Rate'}/kg</Typography>
+          </View>
+          <View style={styles.verifiedBadge}>
+            <Typography variant="tiny" color={Colors.light.success} weight="700">Rate Verified</Typography>
+          </View>
         </View>
+
+        {displayError && (
+          <Text style={{ color: 'red', marginBottom: 16, textAlign: 'center' }}>{displayError}</Text>
+        )}
 
         <View style={styles.section}>
           <Typography variant="h3" weight="700" style={styles.sectionTitle}>Your Details</Typography>
           <View style={styles.inputGroup}>
             <View style={{ flex: 1 }}>
               <Typography variant="caption" color={Colors.light.textSecondary} style={{ marginBottom: 4 }}>NAME</Typography>
-              <TextInput 
+              <TextInput
                 style={styles.singleLineInput}
                 placeholder="Enter your name"
                 value={name}
-                onChangeText={setName}
+                onChangeText={(text) => { setName(text); setLocalError(null); }}
               />
             </View>
             <View style={{ flex: 1, marginLeft: Spacing.md }}>
               <Typography variant="caption" color={Colors.light.textSecondary} style={{ marginBottom: 4 }}>ESTIMATED WEIGHT (KG)</Typography>
-              <TextInput 
+              <TextInput
                 style={styles.singleLineInput}
                 placeholder="e.g. 10"
                 value={weight}
-                onChangeText={setWeight}
+                onChangeText={(text) => { setWeight(text); setLocalError(null); }}
                 keyboardType="numeric"
               />
             </View>
           </View>
-          
+
           <View style={[styles.inputGroup, { marginTop: Spacing.md }]}>
-             <View style={{ flex: 1 }}>
-                <Typography variant="caption" color={Colors.light.textSecondary} style={{ marginBottom: 4 }}>PHONE NUMBER</Typography>
-                <TextInput 
-                  style={styles.singleLineInput}
-                  placeholder="Enter 10-digit number"
-                  value={phone}
-                  onChangeText={setPhone}
-                  keyboardType="phone-pad"
-                  maxLength={10}
-                />
-             </View>
+            <View style={{ flex: 1 }}>
+              <Typography variant="caption" color={Colors.light.textSecondary} style={{ marginBottom: 4 }}>PHONE NUMBER</Typography>
+              <TextInput
+                style={styles.singleLineInput}
+                placeholder="Enter 10-digit number"
+                value={phone}
+                onChangeText={(text) => { setPhone(text); setLocalError(null); }}
+                keyboardType="phone-pad"
+                maxLength={10}
+              />
+            </View>
           </View>
         </View>
 
@@ -166,8 +193,8 @@ export default function KabadiFormScreen() {
           <Typography variant="h3" weight="700" style={styles.sectionTitle}>Select Date</Typography>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.datePicker}>
             {dates.map((item, index) => (
-              <Pressable 
-                key={index} 
+              <Pressable
+                key={index}
                 style={[styles.dateChip, selectedDate === index && styles.activeChip]}
                 onPress={() => setSelectedDate(index)}
               >
@@ -186,8 +213,8 @@ export default function KabadiFormScreen() {
           <Typography variant="h3" weight="700" style={styles.sectionTitle}>Select Time Slot</Typography>
           <View style={styles.slotGrid}>
             {['Morning (9-12)', 'Afternoon (12-4)', 'Evening (4-7)'].map((slot) => (
-              <Pressable 
-                key={slot} 
+              <Pressable
+                key={slot}
                 style={[styles.slotChip, selectedSlot === slot && styles.activeChip]}
                 onPress={() => setSelectedSlot(slot)}
               >
@@ -195,7 +222,7 @@ export default function KabadiFormScreen() {
                   {slot.split(' ')[0]}
                 </Typography>
                 <Typography variant="tiny" color={selectedSlot === slot ? 'rgba(255,255,255,0.7)' : Colors.light.textSecondary}>
-                   {slot.split(' ')[1]}
+                  {slot.split(' ')[1]}
                 </Typography>
               </Pressable>
             ))}
@@ -288,7 +315,7 @@ export default function KabadiFormScreen() {
 
         <View style={styles.section}>
           <Typography variant="h3" weight="700" style={styles.sectionTitle}>Instructions (Optional)</Typography>
-          <TextInput 
+          <TextInput
             style={styles.input}
             placeholder="e.g. Call before arrival, gate code 1234..."
             value={instructions}
@@ -298,17 +325,18 @@ export default function KabadiFormScreen() {
         </View>
 
         <View style={styles.hintBox}>
-           <Truck size={20} color={Colors.light.primary} />
-           <Typography variant="body2" color={Colors.light.textSecondary} style={{ marginLeft: Spacing.sm, flex: 1 }}>
-              Professional will bring a digital scale. Instant payment via UPI or Cash.
-           </Typography>
+          <Truck size={20} color={Colors.light.primary} />
+          <Typography variant="body2" color={Colors.light.textSecondary} style={{ marginLeft: Spacing.sm, flex: 1 }}>
+            Professional will bring a digital scale. Instant payment via UPI or Cash.
+          </Typography>
         </View>
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button 
-          title="Confirm & Schedule" 
-          onPress={handleSchedule} 
+        <Button
+          title="Confirm & Schedule"
+          onPress={handleSchedule}
+          loading={isLoading}
           size="lg"
         />
       </View>
@@ -377,7 +405,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
     borderWidth: 1, borderColor: Colors.light.borderLight,
   },
-  activeChip: { 
+  activeChip: {
     backgroundColor: Colors.light.primary,
     borderColor: Colors.light.primary,
     ...Shadows.light.sm,

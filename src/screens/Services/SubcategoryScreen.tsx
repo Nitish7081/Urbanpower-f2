@@ -20,7 +20,7 @@ export default function SubcategoryScreen() {
   const route = useRoute<any>();
   const { categoryId, categoryName, gender } = route.params || {};
 
-  const category = CATEGORIES.find((c) => c.id === categoryId);
+  const category = CATEGORIES.find((c) => c.id == categoryId);
 
   // Filter services by gender if provided
   const services = category?.services.filter((s) =>

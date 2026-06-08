@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, SafeAreaView, ScrollView, Pressable, Linking } from 'react-native';
+import { View, StyleSheet, SafeAreaView, ScrollView, Pressable, Linking, ActivityIndicator } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { MapPin, Phone, MessageSquare, Clock, ShieldCheck, CheckCircle2, Navigation, AlertCircle } from 'lucide-react-native';
 import { Typography } from '../../components/Typography';
@@ -7,17 +7,47 @@ import { Header } from '../../components/Header';
 import { Button } from '../../components/Button';
 import { Colors, Spacing, BorderRadius, Shadows } from '../../constants/Theme';
 
-type JobStatus = 'Assigned' | 'In-Progress' | 'Completed';
+import { useBookingStore } from '../../store/useBookingStore';
 
 export default function TechnicianJobDetailScreen() {
   const route = useRoute();
   const navigation = useNavigation();
   const { jobId } = route.params as { jobId: string };
-  const [status, setStatus] = useState<JobStatus>('Assigned');
+  
+  const { bookings, updateBookingStatus } = useBookingStore();
+  const job = bookings.find(b => b.id === jobId);
 
-  const handleUpdateStatus = () => {
-    if (status === 'Assigned') setStatus('In-Progress');
-    else if (status === 'In-Progress') setStatus('Completed');
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  if (!job) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <Header title="Job Execution" showBack />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: Spacing.xl }}>
+          <Typography variant="body1" color={Colors.light.textMuted}>Job not found.</Typography>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const handleUpdateStatus = async () => {
+    setIsUpdating(true);
+    let nextStatus: 'In-Progress' | 'Completed' | undefined;
+    
+    if (job.status === 'Pending' || job.status === 'Confirmed') {
+      nextStatus = 'In-Progress';
+    } else if (job.status === 'In-Progress') {
+      nextStatus = 'Completed';
+    }
+
+    if (nextStatus) {
+      await updateBookingStatus(job.id, nextStatus);
+    }
+    setIsUpdating(false);
+  };
+
+  const getInitials = (name: string) => {
+    return name.substring(0, 2).toUpperCase() || 'CU';
   };
 
   return (
@@ -27,20 +57,20 @@ export default function TechnicianJobDetailScreen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {/* Status Tracker */}
         <View style={styles.statusBanner}>
-           <View style={[styles.statusBadge, { backgroundColor: status === 'Completed' ? Colors.light.success : Colors.light.primary }]}>
-              <Typography variant="tiny" weight="900" color={Colors.light.white}>{status.toUpperCase()}</Typography>
+           <View style={[styles.statusBadge, { backgroundColor: job.status === 'Completed' ? Colors.light.success : Colors.light.primary }]}>
+              <Typography variant="tiny" weight="900" color={Colors.light.white}>{job.status.toUpperCase()}</Typography>
            </View>
-           <Typography variant="body2" weight="700" color={Colors.light.textSecondary}>ID: #JOB-{jobId}</Typography>
+           <Typography variant="body2" weight="700" color={Colors.light.textSecondary}>ID: #JOB-{job.id}</Typography>
         </View>
 
         {/* Customer & Location */}
         <View style={styles.card}>
            <Typography variant="h4" weight="800" style={{ marginBottom: Spacing.md }}>Customer Details</Typography>
            <View style={styles.customerRow}>
-              <View style={styles.avatar}><Typography weight="800" color={Colors.light.white}>VK</Typography></View>
+              <View style={styles.avatar}><Typography weight="800" color={Colors.light.white}>{getInitials(job.customerName)}</Typography></View>
               <View style={{ flex: 1, marginLeft: Spacing.md }}>
-                 <Typography variant="body1" weight="800">Vikash Kumar</Typography>
-                 <Typography variant="body2" color={Colors.light.textSecondary}>Deep Home Cleaning</Typography>
+                 <Typography variant="body1" weight="800">{job.customerName || 'Customer'}</Typography>
+                 <Typography variant="body2" color={Colors.light.textSecondary}>{job.title}</Typography>
               </View>
               <View style={styles.actionIcons}>
                  <Pressable style={styles.iconBtn} onPress={() => Linking.openURL('tel:1234567890')}>
@@ -55,22 +85,29 @@ export default function TechnicianJobDetailScreen() {
            <View style={styles.addressBox}>
               <MapPin size={20} color={Colors.light.textMuted} />
               <Typography variant="body2" style={{ flex: 1, marginLeft: Spacing.md }}>
-                Flat 402, Green Valley Apartments, HSR Layout Sector 2, Bangalore
+                {job.address || 'Address not provided'}
               </Typography>
               <Pressable style={styles.navigateBtn}>
                  <Navigation size={18} color={Colors.light.white} />
               </Pressable>
            </View>
+           
+           <View style={{ marginTop: Spacing.md, flexDirection: 'row', alignItems: 'center' }}>
+             <Clock size={16} color={Colors.light.textSecondary} />
+             <Typography variant="body2" color={Colors.light.textSecondary} style={{ marginLeft: Spacing.sm }}>
+               {job.date} {job.time ? `at ${job.time}` : ''}
+             </Typography>
+           </View>
         </View>
 
         {/* Job Checklist */}
         <View style={styles.card}>
-           <Typography variant="h4" weight="800" style={{ marginBottom: Spacing.md }}>Service Checklist</Typography>
+           <Typography variant="h4" weight="800" style={{ marginBottom: Spacing.md }}>Service Instructions</Typography>
            {[
-             'Kitchen Deep Cleaning',
-             'Bathroom Sanitization',
-             'Dry Dusting of All Rooms',
-             'Floor Scrubbing'
+             'Confirm requirements with customer',
+             'Ensure safety protocols',
+             'Complete service as requested',
+             'Collect feedback'
            ].map((item, index) => (
              <View key={index} style={styles.checkItem}>
                 <CheckCircle2 size={18} color={Colors.light.success} />
@@ -91,7 +128,7 @@ export default function TechnicianJobDetailScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-         {status === 'Completed' ? (
+         {job.status === 'Completed' ? (
            <Button title="Back to Dashboard" onPress={() => navigation.goBack()} style={{ flex: 1 }} />
          ) : (
            <>
@@ -102,9 +139,13 @@ export default function TechnicianJobDetailScreen() {
                icon={<AlertCircle size={18} color={Colors.light.danger} />}
              />
              <Button 
-               title={status === 'Assigned' ? 'START JOB' : 'MARK AS COMPLETED'} 
+               title={
+                 isUpdating ? 'UPDATING...' : 
+                 (job.status === 'Pending' || job.status === 'Confirmed') ? 'START JOB' : 'MARK AS COMPLETED'
+               } 
                onPress={handleUpdateStatus} 
                style={{ flex: 2 }} 
+               disabled={isUpdating}
              />
            </>
          )}

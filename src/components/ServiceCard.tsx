@@ -1,14 +1,22 @@
 import React from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { NetworkImage } from './NetworkImage';
-import { MinimalService } from '../constants/MockData';
 import { Typography } from './Typography';
 import { RatingStars } from './RatingStars';
 import { Button } from './Button';
 import { Colors, Spacing, BorderRadius, Shadows } from '../constants/Theme';
 
 interface ServiceCardProps {
-  service?: MinimalService;
+  service?: {
+    id: string | number;
+    title?: string;
+    name?: string;
+    image?: string;
+    rating?: number;
+    reviews?: number;
+    price: number;
+    duration?: string;
+  };
   loading?: boolean;
   onAdd?: () => void;
   onPress?: () => void;
@@ -37,6 +45,8 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
     );
   }
 
+  const displayTitle = service.title || service.name || 'Service';
+
   return (
     <Pressable
       style={({ pressed }) => [
@@ -55,10 +65,10 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
       <View style={styles.content}>
         <View>
           <Typography variant="body1" weight="700" numberOfLines={1}>
-            {service.title}
+            {displayTitle}
           </Typography>
           <View style={styles.ratingContainer}>
-            <RatingStars rating={service.rating} reviews={service.reviews} />
+            <RatingStars rating={service.rating || 4.8} reviews={service.reviews || 200} />
           </View>
         </View>
 
@@ -73,7 +83,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
               </Typography>
             </View>
             <Typography variant="tiny" color={Colors.light.primary} weight="600">
-               ~ {service.duration}
+               ~ {service.duration || '45 mins'}
             </Typography>
           </View>
 

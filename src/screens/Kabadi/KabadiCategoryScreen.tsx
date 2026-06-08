@@ -24,10 +24,13 @@ export default function KabadiCategoryScreen() {
             <Pressable 
               key={item.id} 
               style={styles.categoryCard}
-              onPress={() => navigation.navigate('KabadiSubCategory', { 
-                categoryId: item.id, 
-                categoryName: item.title 
-              })}
+              onPress={() => {
+                console.log('CATEGORY PARAM', item.id);
+                navigation.navigate('KabadiSubCategory', {
+                  categoryId: Number(item.id),
+                  categoryName: item.title,
+                });
+              }}
             >
               <View style={styles.imageContainer}>
                 <NetworkImage source={{ uri: item.icon }} style={styles.image} resizeMode="cover" />
